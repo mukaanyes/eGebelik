@@ -9,7 +9,7 @@ import { homePathForRole } from "@/lib/auth/roles";
 import { getSessionContext } from "@/lib/auth/session";
 import { getServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import type { ConsentType } from "@/types/database";
+import type { ConsentType } from "@/types/db";
 import {
   type AuthErrorKey,
   consentSchema,

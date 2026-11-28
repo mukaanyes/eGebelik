@@ -26,12 +26,12 @@ describe("consents RLS", () => {
 
   it("does not let a user grant consent on someone else's behalf", async () => {
     const { error } = await partner.client.from("consents").insert({
-      // @ts-expect-error user_id is set by the database
+      // Typed loosely on purpose: user_id is set by the database, clients may not send it.
       user_id: mother.id,
       type: "kvkk_notice",
       document_version: "v0-draft",
       locale: "tr",
-    });
+    } as never);
     expect(error).not.toBeNull();
   });
 

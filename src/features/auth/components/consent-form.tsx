@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useActionState } from "react";
-import type { ConsentType } from "@/types/database";
+import type { ConsentType } from "@/types/db";
 import { giveConsents } from "../actions";
 import type { FormState } from "../schemas";
 import { FormError, SubmitButton } from "./ui";

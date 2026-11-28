@@ -64,8 +64,8 @@ describe("profiles RLS", () => {
   it("does not let a user make themselves admin", async () => {
     const { error } = await partner.client
       .from("profiles")
-      // @ts-expect-error role is intentionally not updatable from the client
-      .update({ role: "admin" })
+      // Typed loosely on purpose: the hand-written types forbid this, the generated ones allow it.
+      .update({ role: "admin" } as never)
       .eq("id", partner.id);
     expect(error).not.toBeNull();
     const { data } = await admin.from("profiles").select("role").eq("id", partner.id).single();

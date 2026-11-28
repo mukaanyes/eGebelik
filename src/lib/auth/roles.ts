@@ -1,4 +1,4 @@
-import type { UserRole } from "@/types/database";
+import type { UserRole } from "@/types/db";
 
 /** Roles a person can pick at signup. Others are granted by an administrator. */
 export const SIGNUP_ROLES = [

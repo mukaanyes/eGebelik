@@ -4,11 +4,9 @@ import { cache } from "react";
 import type { Locale } from "@/i18n/config";
 import { redirect } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { ConsentType, Database, UserRole } from "@/types/database";
+import type { ConsentType, Profile, UserRole } from "@/types/db";
 import { missingConsents } from "./consents";
 import { homePathForRole } from "./roles";
-
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 
 export interface SessionContext {
   user: User;

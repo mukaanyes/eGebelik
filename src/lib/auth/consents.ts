@@ -1,4 +1,4 @@
-import type { ConsentType, UserRole } from "@/types/database";
+import type { ConsentType, UserRole } from "@/types/db";
 
 /**
  * Version of the KVKK texts in messages/<locale>.json (legal.*).

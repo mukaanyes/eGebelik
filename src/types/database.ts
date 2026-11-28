@@ -1,9 +1,10 @@
 // Hand-written until `npm run db:types` regenerates it from the local database.
-// Keep in sync with supabase/migrations; CI checks generated types match.
+// Keep in sync with supabase/migrations; CI regenerates it and type-checks the app against it.
+// App code imports the aliases in ./db.ts instead of this file.
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-export type UserRole = "mother" | "partner" | "obgyn_doctor" | "content_expert" | "admin";
-export type ConsentType = "kvkk_notice" | "explicit_health" | "marketing";
+type UserRole = "mother" | "partner" | "obgyn_doctor" | "content_expert" | "admin";
+type ConsentType = "kvkk_notice" | "explicit_health" | "marketing";
 
 export type Database = {
   public: {

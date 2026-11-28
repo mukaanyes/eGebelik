@@ -6,7 +6,7 @@
 ## Context
 
 Code and database must run on our own Hostinger VPS (KVM 8, 32 GB RAM, Germany), not on Vercel or
-Supabase Cloud. Production and staging share the server. Backups are deferred for now.
+Supabase Cloud. The server runs Debian 12 and already hosts other services, so eGebelik must not depend on host changes beyond Docker. Production and staging share the server. Backups are deferred for now.
 
 ## Decision
 
@@ -16,7 +16,7 @@ Supabase Cloud. Production and staging share the server. Backups are deferred fo
 * **One Compose project per environment** (`egebelik-production`, `egebelik-staging`), each with its own
   env file, data directory and keys. Upstream `container_name`s are reset so both can run side by side.
 * **Only the app is public.** A shared Caddy (`infra/edge/`) terminates TLS and proxies to the app via an
-  external `edge` network alias. The app reaches Supabase internally at `http://kong:8000`; the API
+  alias on the external `egebelik-edge` network. The app reaches Supabase internally at `http://kong:8000`; the API
   gateway is bound to `127.0.0.1` only (Studio via SSH tunnel). Supavisor is disabled because it
   publishes Postgres ports and we do not need a pooler yet. A public `api.egebelik.com` is added later
   only if the browser must talk to Supabase directly (e.g. Realtime).

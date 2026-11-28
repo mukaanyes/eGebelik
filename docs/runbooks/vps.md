@@ -1,4 +1,4 @@
-# VPS Runbook (Hostinger KVM 8, Almanya)
+# VPS Runbook (Hostinger KVM 8, Almanya, Debian 12)
 
 Bu belge sunucunun ilk kurulumunu, günlük deploy akışını ve sık yapılan işlemleri anlatır.
 Mimari gerekçeler: [ADR 0001](../adr/0001-self-hosted-supabase.md).
@@ -25,14 +25,22 @@ Mimari gerekçeler: [ADR 0001](../adr/0001-self-hosted-supabase.md).
 
 ## İlk kurulum (bir kez)
 
-### 1. İşletim sistemini kontrol et
+### 1. Sunucuyu kontrol et
+
+Sunucu **Debian 12 (bookworm)** ve üzerinde çalışan başka servisler var. eGebelik onlara dokunmadan,
+kendi container'larında çalışır. Başlamadan önce:
 
 ```bash
-lsb_release -a
+cat /etc/os-release                 # Debian 12 veya Ubuntu 22.04+ olmalı
+ss -ltnp | grep -E ':(80|443|8001|8002)\b'   # bu portları kullanan bir şey var mı?
+docker --version; docker compose version   # Docker kuruluysa Compose v2 eklentisi de olmalı
 ```
 
-Ubuntu **22.04 veya 24.04** olmalı. Daha eskiyse Hostinger panelinden Ubuntu 24.04 ile yeniden kur
-(sunucuda henüz veri olmadığı için kayıp yok).
+* **80/443 boşsa** Caddy bunları kullanır (varsayılan yol).
+* **80/443'ü zaten bir web sunucusu (nginx/apache) kullanıyorsa** iki seçenek var: o servisi Caddy'nin
+  arkasına almak ya da eGebelik'i o web sunucusunun arkasına koymak. Bu durumda betik hiçbir şeyi
+  değiştirmeden durur; birlikte karar verelim.
+* Docker zaten kuruluysa betik onu yeniden kurmaz.
 
 ### 2. DNS
 
@@ -49,15 +57,21 @@ ssh-keygen -t ed25519 -N "" -C "egebelik-github-deploy" -f egebelik_deploy
 
 ### 4. Sunucuyu hazırla (root olarak)
 
-Kendi SSH anahtarınla giriş yapabildiğinden emin ol (`~/.ssh/authorized_keys`), yoksa betik parola girişini kapatmaz.
-
 ```bash
 git clone --depth 1 https://github.com/mukaanyes/eGebelik.git /root/egebelik-src
 bash /root/egebelik-src/infra/scripts/bootstrap-server.sh "ssh-ed25519 AAAA... egebelik-github-deploy"   # egebelik_deploy.pub içeriği
 ```
 
-Betik: sistemi günceller; Docker, ufw (yalnızca 22/80/443), fail2ban ve otomatik güvenlik güncellemelerini
-kurar; SSH'ta parola girişini kapatır; `deploy` kullanıcısını ve `/opt/egebelik` dizinlerini oluşturur.
+Varsayılan olarak betik yalnızca eGebelik'in ihtiyaçlarını kurar: Docker (yoksa), fail2ban, otomatik
+güvenlik güncellemeleri, `deploy` kullanıcısı, `egebelik-edge` Docker ağı ve `/opt/egebelik` dizinleri.
+Tam sistem yükseltmesi (`apt upgrade`) yapmaz.
+
+Sistemi etkileyen iki adım isteğe bağlıdır; mevcut servisleri bildiğinden emin olunca ekle:
+
+* `--firewall`: ufw'yi açar; 22/80/443 ve **şu an dinlenen tüm genel portlar** açık kalır. Sunucuda
+  başka bir güvenlik duvarı (iptables/nftables kuralları, Hostinger paneli) varsa önce onu kontrol et.
+* `--harden-ssh`: SSH'ta parola girişini kapatır (root yalnızca anahtarla). Kendi anahtarınla giriş
+  yapabildiğinden ve sunucuya parola ile giren başka kimse olmadığından emin ol.
 
 ### 5. Ortam dosyalarını üret (deploy kullanıcısı olarak)
 
@@ -68,8 +82,8 @@ cp -r /tmp/egebelik-src/infra /opt/egebelik/infra/production
 cp -r /tmp/egebelik-src/infra /opt/egebelik/infra/staging
 rm -rf /tmp/egebelik-src
 
-# SMTP: sunucudaki mail servisi. Aynı makinedeyse host.docker.internal kullan;
-# servis Docker köprü arayüzünü (172.17.0.1) dinlemeli ve 172.16.0.0/12'den gelen gönderime izin vermeli.
+# SMTP: sunucudaki mail servisi. Aynı makinedeyse host.docker.internal kullan; servis Docker ağlarından
+# gelen bağlantıyı kabul etmeli (ör. Postfix: inet_interfaces ve mynetworks'e 172.16.0.0/12 ekle).
 export SMTP_HOST=host.docker.internal SMTP_PORT=587 SMTP_USER=... SMTP_PASS=... SMTP_ADMIN_EMAIL=noreply@egebelik.com
 bash /opt/egebelik/infra/production/scripts/generate-secrets.sh production
 bash /opt/egebelik/infra/production/scripts/generate-secrets.sh staging

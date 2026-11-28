@@ -1,7 +1,7 @@
 # Shared TLS edge for every environment on the VPS. Started once:
 #   docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env \
 #     -f infra/edge/compose.yml up -d
-# The app containers join the external `edge` network under the alias
+# The app containers join the external `egebelik-edge` network under the alias
 # egebelik-<env>-app (APP_EDGE_ALIAS), which the Caddyfile proxies to.
 
 services:
@@ -37,3 +37,5 @@ volumes:
 networks:
   edge:
     external: true
+    # Prefixed so it cannot clash with networks of other services on this host.
+    name: egebelik-edge

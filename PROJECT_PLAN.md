@@ -234,7 +234,7 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
    Tarayıcıdan doğrudan Supabase'e bağlanmak gerektiğinde (ör. Realtime, Faz 2+) api.egebelik.com eklenir.
 ```
 
-* **Sunucu:** **Hostinger KVM 8** (32 GB RAM, Almanya). 32 GB RAM, self-hosted Supabase ile production + staging ortamlarını aynı sunucuda rahatça çalıştırmaya yeter. İşletim sistemi Ubuntu 22.04 veya 24.04 LTS olmalıdır; Docker Engine + Compose eklentisi `infra/scripts/bootstrap-server.sh` ile kurulur.
+* **Sunucu:** **Hostinger KVM 8** (32 GB RAM, Almanya). 32 GB RAM, self-hosted Supabase ile production + staging ortamlarını aynı sunucuda rahatça çalıştırmaya yeter. Sunucuda **Debian 12** kurulu ve başka servisler çalışıyor; eGebelik bunlara dokunmadan kendi container'larında çalışır. Docker Engine + Compose eklentisi `infra/scripts/bootstrap-server.sh` ile kurulur (güvenlik duvarı ve SSH sıkılaştırması isteğe bağlı).
 
 * **Alan adı:** `egebelik.com` → web `egebelik.com` (`www` buraya yönlenir), staging `staging.egebelik.com`. `api.egebelik.com` ileride gerekirse eklenir.
 

@@ -90,3 +90,5 @@ services:
 networks:
   edge:
     external: true
+    # Prefixed so it cannot clash with networks of other services on this host.
+    name: egebelik-edge

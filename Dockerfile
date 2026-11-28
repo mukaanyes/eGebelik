@@ -23,6 +23,10 @@ RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 -G nodejs nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# GoTrue fetches the auth email templates from the app over the internal network.
+COPY --chown=nextjs:nodejs supabase/templates ./public/email-templates
+# deploy.sh copies the migrations out of the image so each release ships its own schema.
+COPY --chown=nextjs:nodejs supabase/migrations ./supabase/migrations
 USER nextjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

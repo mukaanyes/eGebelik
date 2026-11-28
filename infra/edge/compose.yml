@@ -1,0 +1,39 @@
+# Shared TLS edge for every environment on the VPS. Started once:
+#   docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env \
+#     -f infra/edge/compose.yml up -d
+# The app containers join the external `edge` network under the alias
+# egebelik-<env>-app (APP_EDGE_ALIAS), which the Caddyfile proxies to.
+
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      PRIMARY_DOMAIN: ${PRIMARY_DOMAIN:?set PRIMARY_DOMAIN}
+      STAGING_DOMAIN: ${STAGING_DOMAIN:?set STAGING_DOMAIN}
+      STAGING_BASIC_AUTH_USER: ${STAGING_BASIC_AUTH_USER:?set STAGING_BASIC_AUTH_USER}
+      STAGING_BASIC_AUTH_HASH: ${STAGING_BASIC_AUTH_HASH:?set STAGING_BASIC_AUTH_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - edge
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  edge:
+    external: true

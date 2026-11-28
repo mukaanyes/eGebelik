@@ -52,11 +52,14 @@ eGebelik; anne adayları (`mother`), eşler (`partner`), kadın doğum uzmanlar�
   1. Oturum rolü `obgyn_doctor`,
   2. `doctor_profiles.verification_status = 'verified'`,
   3. İlgili hasta için `doctor_patient_links.status = 'active'` **ve** istenen veri kategorisinin `share_permissions_json` içinde izinli olması.
+* **Davetsiz eş kuralı:** `partner` rolündeki bir hesap davetsiz kayıt olabilir, ancak anne adayının onayladığı aktif bir eş bağlantısı (Faz 3) olmadan anne adayına ait **hiçbir** veriye (profil, onaylar, gebelik ve sağlık kayıtları) erişemez. Her yeni gebelik/sağlık tablosunun RLS politikası bunu sağlar ve `tests/rls/` altında davetsiz eş senaryosuyla test edilir.
+* Kullanıcı tablosu `public.profiles`'tır (`auth.users` ile 1:1, kayıt tetikleyicisiyle oluşur). Kayıtta yalnızca `mother`, `partner`, `obgyn_doctor` seçilebilir; `role` sütununu istemci değiştiremez.
+* Korumalı sayfalar layout'ta `requireAppUser(locale, roles)` (`src/lib/auth/session.ts`) çağırır; proxy'deki kontrol yalnızca iyimser yönlendirmedir. Kişiye özel sayfalar `export const instant = false` ile her istekte sunucuda render edilir.
 * `doctor_private_notes` yalnızca onu yazan doktor tarafından okunur/yazılır. Hastalar ve diğer doktorlar asla erişemez.
 * Paylaşım iptal edildiğinde (`revoked`) doktorun erişimi **anında** kesilir; önbellekte (cache) sağlık verisi tutma.
 * `SUPABASE_SERVICE_ROLE_KEY` yalnızca sunucu tarafında, RLS'i bilinçli olarak aşması gereken ve gerekçesi yorumla yazılmış yönetim işlemlerinde kullanılır. İstemci paketine (`NEXT_PUBLIC_*`) asla girmez.
 * Loglara, hata takip servisine, analitiğe ve AI promptlarına **ad, e-posta, telefon gibi tanımlayıcılar ve gereksiz sağlık verisi gönderme.**
-* Sırlar (`.env`, anahtarlar, şifreler) repoya asla commit edilmez. Yeni ortam değişkeni eklediğinde `infra/.env.example` dosyasına açıklamalı, değersiz bir satır ekle.
+* Sırlar (`.env`, anahtarlar, şifreler) repoya asla commit edilmez. Yeni ortam değişkeni eklediğinde uygulama değişkenleri için kökteki `.env.example`, sunucu/altyapı değişkenleri için `infra/.env.example` dosyasına açıklamalı, değersiz bir satır ekle.
 * KVKK onayları `consents` tablosuna metin sürümü ve dil ile kaydedilir. Hekimle paylaşım için **ayrı** açık rıza gerekir.
 
 ## 6. Altyapı ve Self-Hosting Kuralları
@@ -64,6 +67,7 @@ eGebelik; anne adayları (`mother`), eşler (`partner`), kadın doğum uzmanlar�
 * Uygulama **yalnızca Docker Compose ile kendi VPS'imizde** çalışır. Vercel'e özgü servisler (Vercel KV, Blob, Cron, Edge Config, Image Optimization'a bağımlılık, `@vercel/*` barındırma paketleri) ve Supabase Cloud'a özgü özellikler (Cloud yönetim API'si, Cloud'a özel eklentiler) **kullanılmaz**. AI SDK (`ai` paketi) bir kütüphane olarak kullanılabilir.
 * Zamanlanmış işler (hatırlatmalar, yedekler) Vercel Cron yerine Postgres `pg_cron`, bir worker container'ı veya sunucu cron'u ile yapılır; çözümü ADR ile kaydet.
 * Edge Runtime'a bağımlı kod yazma; Node.js runtime varsayılandır.
+* Yapılandırma **çalışma zamanında** okunur (`src/lib/env.ts`, Zod ile doğrulanır). `NEXT_PUBLIC_*` ile build'e gömülen değer kullanılmaz; böylece aynı Docker imajı staging ve production'da çalışır. Yönlendirme URL'leri `request.url` yerine `SITE_URL`'den üretilir (reverse proxy arkasında iç host görünür).
 * Migrasyonların **tek doğru kaynağı** `supabase/migrations/*.sql`'dir. Studio'dan veya elle şema değişikliği yapma. Migrasyonlar geriye dönük uyumlu yazılır (expand → migrate → contract); yıkıcı değişiklikleri (kolon/tablo silme) ayrı bir sürüme bırak ve PR'da açıkça belirt.
 * Yerel geliştirme: `supabase start` + `npm run dev`. `supabase/seed.sql` gerçek kişisel veri içermez.
 * Altyapı dosyaları `infra/` altındadır (`docker-compose.yml`, `supabase/`, `Caddyfile`, `.env.example`, `scripts/`). Postgres ve Supabase Studio dışarıya port açmaz.
@@ -90,7 +94,7 @@ npm run test
 npm run i18n:check
 ```
 
-* DB/RLS değiştiyse ek olarak: `npm run test:rls` (yerel Supabase üzerinde).
+* DB/RLS değiştiyse ek olarak: `npm run test:rls` (yerel Supabase üzerinde: `npm run db:start`, ardından `supabase status -o env` değerleri). Docker yoksa bunu açıkça belirt; CI'daki `db` job'ı aynı testleri çalıştırır.
 * UI akışı değiştiyse ve ilgili E2E testi varsa: `npm run test:e2e`.
 * Bu script'ler henüz yoksa (Faz 0 öncesi) bunu açıkça belirt; ilk kurulum görevinde bu script'leri `package.json`'a ekle.
 * Bir test başarısız olursa testi atlama, silme veya devre dışı bırakma; kök nedeni düzelt.

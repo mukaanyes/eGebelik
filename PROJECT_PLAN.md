@@ -135,7 +135,7 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
 | **Yapay Zeka** | **Anthropic Claude API** (Vercel AI SDK kütüphanesiyle) | Güvenli sistem promptları, çok dilli yanıt kalitesi ve akışlı (streaming) yanıtlar. AI SDK yalnızca bir npm kütüphanesidir; Vercel barındırması gerektirmez. | 
 | **E-posta** | SMTP sağlayıcısı (ör. kendi posta sunucusu veya bir SMTP servisi) | Auth doğrulama/şifre sıfırlama e-postaları ve randevu hatırlatmaları; şablonlar dil bazlı. | 
 | **Test & Kalite** | **Vitest** (Unit) + **Playwright** (E2E) + ESLint/Prettier | Claude Code'un kendi yazdığı kodu ve özellikle RLS güvenlik sınırlarını otomatik doğrulaması için zorunlu. Eksik çeviri anahtarı kontrolü CI'da çalışır. | 
-| **Hosting & CI/CD** | **Kendi VPS'imiz** + **Docker Compose** + **Caddy** (reverse proxy, otomatik TLS) + **GitHub Actions** + **GitHub Container Registry (GHCR)** | Vercel yerine: CI imajı derler, GHCR'ye yükler, SSH ile VPS'te `docker compose pull && up -d` çalıştırır. Önizleme (preview) yerine `develop` dalından beslenen bir **staging** ortamı. | 
+| **Hosting & CI/CD** | **Kendi VPS'imiz** + **Docker Compose** + **Caddy** (reverse proxy, otomatik TLS) + **GitHub Actions** + **GitHub Container Registry (GHCR)** | Vercel yerine: CI imajı derler, GHCR'ye yükler, SSH ile VPS'te `docker compose pull && up -d` çalıştırır. Önizleme (preview) yerine `main` dalından otomatik beslenen bir **staging** ortamı; production yalnızca onayla. | 
 
 ## 5. Çoklu Dil Desteği (i18n) Mimarisi
 
@@ -217,64 +217,66 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
                                    │
                            ┌───────▼────────┐
                            │     Caddy      │  Otomatik Let's Encrypt TLS, HTTP→HTTPS, güvenlik başlıkları
-                           └───┬───────┬────┘
-              egebelik.com     │       │   api.egebelik.com
-                     ┌─────────▼──┐ ┌──▼──────────────────────────────┐
-                     │  Next.js   │ │  Supabase Kong API Gateway      │
-                     │ standalone │ │  ├─ GoTrue (Auth)               │
-                     │ (web app)  │ │  ├─ PostgREST (REST)            │
-                     └─────┬──────┘ │  ├─ Realtime (WebSocket)        │
-                           │        │  └─ Storage (+ imgproxy)        │
-                           │        └──────────────┬──────────────────┘
-                           └──────────┬────────────┘
-                              ┌───────▼────────┐
-                              │  PostgreSQL    │  Yalnızca Docker iç ağında; dışarıya port açılmaz
-                              └────────────────┘
+                           └───────┬────────┘
+              egebelik.com         │         (Supabase API'si şimdilik dışarıya açık değil)
+                     ┌─────────────▼┐       ┌─────────────────────────────────┐
+                     │   Next.js    │ iç ağ │  Supabase API Gateway (kong)    │
+                     │  standalone  ├──────►│  ├─ GoTrue (Auth)               │
+                     │  (web app)   │       │  ├─ PostgREST (REST)            │
+                     └──────────────┘       │  ├─ Realtime (WebSocket)        │
+                                            │  └─ Storage (+ imgproxy)        │
+                                            └──────────────┬──────────────────┘
+                                                   ┌───────▼────────┐
+                                                   │  PostgreSQL    │  Yalnızca Docker iç ağında; dışarıya port açılmaz
+                                                   └────────────────┘
    Supabase Studio: dışarıya açılmaz, yalnızca SSH tüneli ile erişilir.
-   Staging: aynı sunucuda ayrı Compose projesi (staging.egebelik.com / api.staging.egebelik.com), ayrı DB ve anahtarlar.
+   Staging: aynı sunucuda ayrı Compose projesi (staging.egebelik.com, parola korumalı ve noindex), ayrı DB ve anahtarlar.
+   Tarayıcıdan doğrudan Supabase'e bağlanmak gerektiğinde (ör. Realtime, Faz 2+) api.egebelik.com eklenir.
 ```
 
-* **Sunucu:** **Hostinger KVM 8** (32 GB RAM, Almanya). 32 GB RAM, self-hosted Supabase ile production + staging ortamlarını aynı sunucuda rahatça çalıştırmaya yeter. İşletim sistemi olarak Ubuntu 24.04 LTS önerilir; Docker Engine + Compose eklentisi kurulur.
+* **Sunucu:** **Hostinger KVM 8** (32 GB RAM, Almanya). 32 GB RAM, self-hosted Supabase ile production + staging ortamlarını aynı sunucuda rahatça çalıştırmaya yeter. İşletim sistemi Ubuntu 22.04 veya 24.04 LTS olmalıdır; Docker Engine + Compose eklentisi `infra/scripts/bootstrap-server.sh` ile kurulur.
 
-* **Alan adı:** `egebelik.com` → web `egebelik.com`, API `api.egebelik.com`, staging `staging.egebelik.com` / `api.staging.egebelik.com`.
+* **Alan adı:** `egebelik.com` → web `egebelik.com` (`www` buraya yönlenir), staging `staging.egebelik.com`. `api.egebelik.com` ileride gerekirse eklenir.
 
-* **Repo içi altyapı dosyaları (Faz 0'da oluşturulacak):**
+* **Repo içi altyapı dosyaları (Faz 0.3'te oluşturuldu; ayrıntılar `docs/runbooks/vps.md`):**
 
-  * `Dockerfile` — Next.js standalone, çok aşamalı (multi-stage) imaj.
+  * `Dockerfile` — Next.js standalone, çok aşamalı (multi-stage) imaj; migrasyonları ve e-posta şablonlarını da taşır.
 
-  * `infra/docker-compose.yml` — Next.js + Caddy; Supabase servisleri resmi self-hosting Compose dosyasından türetilmiş `infra/supabase/` altında.
+  * `infra/supabase/` — resmi Supabase self-hosting Compose dosyaları, sabit bir upstream commit'ten **değiştirilmeden** kopyalanır (`UPSTREAM.md`).
 
-  * `infra/Caddyfile` — alan adları, TLS, güvenlik başlıkları (HSTS, CSP).
+  * `infra/stack/compose.yml` — üstüne binen eGebelik katmanı: Next.js servisi, ortam başına veri dizini, Studio'nun yalnızca 127.0.0.1'e açılması, log sınırları.
 
-  * `infra/.env.example` — tüm gerekli ortam değişkenleri (gerçek değerler **asla** repoya girmez).
+  * `infra/edge/` — tüm ortamlar için ortak Caddy (`Caddyfile`, `compose.yml`, `.env.example`).
 
-  * `infra/scripts/` — `backup.sh`, `restore.sh`, `deploy.sh`.
+  * `infra/scripts/` — `bootstrap-server.sh` (sunucu sıkılaştırma + Docker), `generate-secrets.sh` (ortam başına anahtarlar), `deploy.sh` (imaj çekme, migrasyon, başlatma).
+
+  * Yedekleme (`backup.sh`, `restore.sh`) şimdilik ertelendi (bkz. 6.5).
 
 ### 6.3. Ortamlar
 
 | Ortam | Nerede | Kaynak Dal | Amaç |
 | ----- | ----- | ----- | ----- |
 | **Local** | Geliştirici makinesi / Claude Code oturumu | feature dalları | `supabase start` (Docker) + `npm run dev`; test verisi `supabase/seed.sql` |
-| **Staging** | VPS, ayrı Compose projesi | `develop` | Vercel preview'larının yerini alır; PR birleştirildikten sonra manuel/otomatik test |
-| **Production** | VPS | `main` (etiketli sürüm) | Canlı kullanıcılar |
+| **Staging** | VPS, ayrı Compose projesi | `main` (her birleştirmede otomatik) | Vercel preview'larının yerini alır; parola korumalı, arama motorlarına kapalı |
+| **Production** | VPS | staging'de çalışan imaj etiketi (elle, onaylı) | Canlı kullanıcılar |
 
 ### 6.4. CI/CD (GitHub Actions)
 
 1. **Her PR'da:** `lint`, `typecheck`, `test` (Vitest), RLS testleri (CI içinde `supabase start` ile geçici DB), eksik çeviri kontrolü, Playwright E2E.
 
-2. **`develop`'a birleştirmede:** Docker imajı derlenir → `ghcr.io/mukaanyes/egebelik:<sha>` olarak GHCR'ye yüklenir → SSH ile staging'e deploy → migrasyonlar staging DB'ye uygulanır.
+2. **`main`'e birleştirmede:** CI yeşilse Docker imajı derlenir → `ghcr.io/mukaanyes/egebelik:sha-<kısa sha>` olarak GHCR'ye yüklenir → SSH ile staging'e deploy edilir → migrasyonlar staging DB'ye uygulanır (`.github/workflows/deploy.yml`).
 
-3. **`main`'e birleştirmede / sürüm etiketinde:** Aynı imaj production'a deploy edilir. Migrasyonlar deploy öncesi uygulanır; **önce yedek alınır**.
+3. **Production:** Actions → Deploy → "Run workflow" ile, staging'de denenmiş imaj etiketi seçilerek başlatılır; GitHub `production` ortamının onayı (required reviewer) olmadan çalışmaz. Migrasyonlardan hemen önce sunucu diskine tek seferlik bir `pg_dump` alınır (bu bir yedekleme stratejisi değildir).
 
-4. **Migrasyonlar:** `supabase/migrations/*.sql` dosyaları `supabase db push --db-url` ile, DB'ye SSH tüneli üzerinden uygulanır. Migrasyonlar geriye dönük uyumlu (expand → migrate → contract) yazılır ki eski imaj yeni şemayla çalışmaya devam edebilsin.
+4. **Migrasyonlar:** `supabase/migrations/*.sql` dosyaları imajın içinde gelir; `infra/scripts/deploy.sh` bunları db container'ında `psql` ile, her dosyayı tek transaction'da uygular ve Supabase CLI'ın kullandığı `supabase_migrations.schema_migrations` tablosuna işler. Migrasyonlar geriye dönük uyumlu (expand → migrate → contract) yazılır ki eski imaj yeni şemayla çalışmaya devam edebilsin.
 
-5. **Gizli bilgiler:** SSH deploy anahtarı, sunucu adresi vb. GitHub Actions **Environment Secrets** içinde (`staging`, `production`); uygulama anahtarları (JWT secret, service role key, Anthropic API key, VAPID, SMTP) yalnızca VPS'teki `.env` dosyasında. Production deploy'u için GitHub Environment onayı (manual approval) açılır.
+5. **Gizli bilgiler:** SSH deploy anahtarı, sunucu adresi ve `known_hosts` GitHub Actions **Environment Secrets** içinde (`staging`, `production`); uygulama anahtarları (JWT secret, service role key, Anthropic API key, VAPID, SMTP) yalnızca VPS'teki `/opt/egebelik/env/<ortam>.env` dosyasında.
 
-6. **Geri alma (rollback):** Önceki imaj etiketine `docker compose up -d` ile dönülür; DB için son yedekten geri yükleme prosedürü `infra/scripts/restore.sh` ile belgelenir.
+6. **Geri alma (rollback):** `deploy.sh <ortam> <önceki etiket>` (veya aynı etiketle workflow). Şema geriye dönük uyumlu olduğu için DB'ye dokunulmaz.
 
 ### 6.5. Yedekleme, İzleme ve Güvenlik Sıkılaştırma
 
-* **Yedekleme:**
+* **Yedekleme (şimdilik ertelendi, Kaan'ın kararı 2026-11-28):** Gerçek kullanıcı verisi gelmeden önce aşağıdaki plan devreye alınmalıdır; o zamana kadar bir disk arızası veya hatalı işlem verinin tamamen kaybı demektir.
 
   * Günlük `pg_dump` (şifreli, ör. `age`/`gpg`) + Storage dosyalarının senkronizasyonu, sunucu dışındaki bir depolamaya (tercihen Türkiye'de; değilse uçtan uca şifreli).
 
@@ -434,11 +436,10 @@ egebelik/
 ├── docs/
 │   └── adr/                # Mimari karar kayıtları (ör. 0001-self-hosted-supabase.md)
 ├── infra/
-│   ├── docker-compose.yml  # Next.js + Caddy (production/staging)
-│   ├── supabase/           # Self-hosted Supabase Compose dosyaları ve yapılandırma
-│   ├── Caddyfile           # Reverse proxy & TLS
-│   ├── .env.example        # Ortam değişkeni şablonu (gerçek değerler repoya girmez)
-│   └── scripts/            # backup.sh, restore.sh, deploy.sh
+│   ├── supabase/           # Resmi Supabase self-hosting dosyaları (değiştirilmeden)
+│   ├── stack/compose.yml   # eGebelik katmanı: Next.js + ortam ayarları
+│   ├── edge/               # Caddy: reverse proxy & TLS (tüm ortamlar)
+│   └── scripts/            # bootstrap-server.sh, generate-secrets.sh, deploy.sh
 ├── messages/
 │   ├── tr.json             # Kaynak (varsayılan) çeviri dosyası
 │   └── en.json
@@ -495,9 +496,7 @@ Claude Code her oturumda kök dizindeki `CLAUDE.md` dosyasını otomatik okur. B
 
 ### 10.3. GitHub Branch & Issue Stratejisi
 
-* `main`: Her zaman canlıya (production) hazır, korumalı dal. Doğrudan push kapalı. Birleştirme production deploy'unu tetikler.
-
-* `develop`: Entegrasyon dalı. Birleştirme staging deploy'unu tetikler.
+* `main`: Korumalı dal, doğrudan push kapalı. Her birleştirme staging deploy'unu tetikler; production deploy'u ayrıca, onayla yapılır. (Ayrı bir `develop` dalı kullanılmaz.)
 
 * Özellik dalları: `feat/kick-counter`, `feat/doctor-patient-pairing`, `feat/doctor-appointments`, `feat/i18n-setup`, `chore/vps-deploy`, `fix/pwa-offline-cache`.
 
@@ -519,7 +518,7 @@ Her yeni özellik için şu adımları izleyin:
 
 5. `npm run typecheck && npm run lint && npm run test && npm run i18n:check` çıktılarını kontrol edin.
 
-6. Claude Code'a PR açıklaması hazırlatıp Pull Request açın. `develop`'a birleştikten sonra staging ortamında kontrol edin.
+6. Claude Code'a PR açıklaması hazırlatıp Pull Request açın. `main`'e birleştikten sonra staging ortamında kontrol edin.
 
 ## 11. Fazlandırılmış Yol Haritası (Roadmap)
 
@@ -639,9 +638,9 @@ Anne adaylarının ve hekimlerin güvenini zedelemeyecek **çift taraflı (B2C +
 
 1. **KVKK ve sunucu konumu:** Almanya'da standart sözleşmeyle mi kalınacak, yoksa production verisi Türkiye'deki bir sunucuya mı taşınacak? (bkz. 6.1)
 
-2. **E-posta:** Auth ve hatırlatma e-postaları için SMTP sağlayıcısı.
+2. **E-posta:** Şimdilik sunucunun kendi SMTP servisi kullanılıyor; teslim edilebilirlik (SPF/DKIM/DMARC) canlıdan önce doğrulanmalı.
 
-3. **Yedek hedefi:** Sunucu dışı yedekler nerede tutulacak (ikinci bir VPS, nesne depolama vb.)?
+3. **Yedek hedefi:** Yedekleme ertelendi; gerçek veri gelmeden önce sunucu dışı yedeklerin nerede tutulacağı (ikinci bir VPS, nesne depolama vb.) kararlaştırılmalı.
 
 4. **AI asistan ve KVKK:** Anthropic API'ye gönderilecek sohbet içerikleri için hukuki değerlendirme (yurt dışı aktarım, ayrı açık rıza ihtiyacı).
 

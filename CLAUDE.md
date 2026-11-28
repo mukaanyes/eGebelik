@@ -59,7 +59,7 @@ eGebelik; anne adayları (`mother`), eşler (`partner`), kadın doğum uzmanlar�
 * Paylaşım iptal edildiğinde (`revoked`) doktorun erişimi **anında** kesilir; önbellekte (cache) sağlık verisi tutma.
 * `SUPABASE_SERVICE_ROLE_KEY` yalnızca sunucu tarafında, RLS'i bilinçli olarak aşması gereken ve gerekçesi yorumla yazılmış yönetim işlemlerinde kullanılır. İstemci paketine (`NEXT_PUBLIC_*`) asla girmez.
 * Loglara, hata takip servisine, analitiğe ve AI promptlarına **ad, e-posta, telefon gibi tanımlayıcılar ve gereksiz sağlık verisi gönderme.**
-* Sırlar (`.env`, anahtarlar, şifreler) repoya asla commit edilmez. Yeni ortam değişkeni eklediğinde uygulama değişkenleri için kökteki `.env.example`, sunucu/altyapı değişkenleri için `infra/.env.example` dosyasına açıklamalı, değersiz bir satır ekle.
+* Sırlar (`.env`, anahtarlar, şifreler) repoya asla commit edilmez. Yeni ortam değişkeni eklediğinde uygulama değişkenleri için kökteki `.env.example`, sunucu/altyapı değişkenleri için `infra/stack/.env.example` (Caddy için `infra/edge/.env.example`) dosyasına açıklamalı, değersiz bir satır ekle.
 * KVKK onayları `consents` tablosuna metin sürümü ve dil ile kaydedilir. Hekimle paylaşım için **ayrı** açık rıza gerekir.
 
 ## 6. Altyapı ve Self-Hosting Kuralları
@@ -70,7 +70,7 @@ eGebelik; anne adayları (`mother`), eşler (`partner`), kadın doğum uzmanlar�
 * Yapılandırma **çalışma zamanında** okunur (`src/lib/env.ts`, Zod ile doğrulanır). `NEXT_PUBLIC_*` ile build'e gömülen değer kullanılmaz; böylece aynı Docker imajı staging ve production'da çalışır. Yönlendirme URL'leri `request.url` yerine `SITE_URL`'den üretilir (reverse proxy arkasında iç host görünür).
 * Migrasyonların **tek doğru kaynağı** `supabase/migrations/*.sql`'dir. Studio'dan veya elle şema değişikliği yapma. Migrasyonlar geriye dönük uyumlu yazılır (expand → migrate → contract); yıkıcı değişiklikleri (kolon/tablo silme) ayrı bir sürüme bırak ve PR'da açıkça belirt.
 * Yerel geliştirme: `supabase start` + `npm run dev`. `supabase/seed.sql` gerçek kişisel veri içermez.
-* Altyapı dosyaları `infra/` altındadır (`docker-compose.yml`, `supabase/`, `Caddyfile`, `.env.example`, `scripts/`). Postgres ve Supabase Studio dışarıya port açmaz.
+* Altyapı dosyaları `infra/` altındadır: `supabase/` (resmi upstream kopyası, **elle düzenlenmez**; güncelleme `UPSTREAM.md`'deki adımlarla), `stack/compose.yml` (eGebelik katmanı), `edge/` (Caddy), `scripts/`. Değişiklikleri `infra/stack/compose.yml` içinde yap. Postgres, Supabase API'si ve Studio dışarıya port açmaz (Studio yalnızca SSH tüneliyle).
 * Önemli mimari kararlar `docs/adr/NNNN-<slug>.md` olarak kaydedilir.
 * **Production'a dokunan hiçbir komutu (deploy, migration, yedekten geri yükleme, sunucuda `docker compose` işlemleri) kullanıcının açık onayı olmadan çalıştırma.**
 
@@ -101,7 +101,7 @@ npm run i18n:check
 
 ## 9. Git ve PR Akışı
 
-* Dallar: `main` (production, korumalı), `develop` (staging), özellik dalları `feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`.
+* Dallar: `main` (korumalı; her birleştirme staging'e otomatik deploy edilir, production elle ve onayla), özellik dalları `feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`.
 * **Conventional Commits**, İngilizce: `feat(tracker): add offline kick counter`, `fix(rls): restrict revoked doctor access to health logs`, `feat(i18n): add english translations for onboarding`, `chore(infra): add caddy reverse proxy`.
 * Küçük, odaklı commit'ler. Bir PR tek bir issue'yu çözer.
 * PR açıklaması: ne değişti, neden, nasıl test edildi, eklenen migration/RLS politikaları, eklenen çeviri anahtarları ve çevirisi gözden geçirilmesi gerekenler, yeni ortam değişkenleri.

@@ -43,16 +43,99 @@
     "dashboard": {
       "title": "My patients",
       "empty": "You have no linked patients yet. Patients will be able to connect to you with your invite code."
+    },
+    "pending": {
+      "title": "Your account is under review",
+      "body": "Once we verify your specialist credentials, the doctor portal will open and you'll be able to connect with your patients. We'll email you when verification is complete."
     }
   },
   "auth": {
+    "fields": {
+      "email": "Email",
+      "password": "Password",
+      "newPassword": "New password",
+      "fullName": "Your name (optional)",
+      "role": "Which describes you best?"
+    },
+    "roles": {
+      "mother": "I'm expecting",
+      "partner": "I'm the partner of someone expecting",
+      "obgyn_doctor": "I'm an obstetrician-gynecologist"
+    },
+    "roleHints": {
+      "partner": "With a partner account you can't see any of the expecting mother's data until she invites you and approves the link.",
+      "obgynDoctor": "Doctor accounts can connect with patients once your specialist credentials are verified."
+    },
     "login": {
       "title": "Sign in",
-      "intro": "Sign in to pick up where you left off."
+      "intro": "Sign in to pick up where you left off.",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account yet?",
+      "signupLink": "Sign up",
+      "forgotPassword": "Forgot password"
+    },
+    "signup": {
+      "title": "Create an account",
+      "intro": "Let's start with a few details. Your information is safe and stays under your control.",
+      "submit": "Sign up",
+      "passwordHint": "At least 8 characters.",
+      "haveAccount": "Already have an account?",
+      "loginLink": "Sign in"
+    },
+    "checkEmail": {
+      "title": "Check your email",
+      "body": "We sent you a confirmation link. Your account will be ready once you click it."
+    },
+    "resetPassword": {
+      "title": "Reset your password",
+      "intro": "Enter the email address of your account and we'll send you a link to choose a new password.",
+      "submit": "Send link",
+      "sent": "If an account exists for this address, a reset link will arrive in a few minutes.",
+      "backToLogin": "Back to sign in"
+    },
+    "updatePassword": {
+      "title": "Choose a new password",
+      "submit": "Save password"
+    },
+    "signOut": "Sign out",
+    "errors": {
+      "invalidEmail": "Enter a valid email address.",
+      "passwordTooShort": "Your password must be at least 8 characters.",
+      "passwordTooLong": "Your password can be at most 72 characters.",
+      "passwordRequired": "Enter your password.",
+      "fullNameTooLong": "Your name can be at most 120 characters.",
+      "invalidRole": "Please choose the option that fits you.",
+      "invalidCredentials": "Wrong email or password.",
+      "emailNotConfirmed": "Please confirm your email address first. Check your inbox.",
+      "rateLimited": "Too many attempts. Please try again in a little while.",
+      "consentRequired": "To continue, please give the required consents.",
+      "linkInvalid": "This link is invalid or has expired. Please try again.",
+      "generic": "Something went wrong. Please try again."
     }
   },
   "notFound": {
     "title": "We couldn't find that page",
     "backHome": "Back to home"
+  },
+  "consent": {
+    "title": "About your data",
+    "intro": "Before you continue, please read how we process your data and give your consent. You can withdraw it at any time.",
+    "draftNotice": "Draft text: it will be reviewed by legal counsel before launch.",
+    "kvkk_notice": {
+      "title": "Privacy Notice (KVKK)",
+      "body": "eGebelik is the data controller under Turkish Law No. 6698 on the Protection of Personal Data (KVKK).\n\nYour account details (email, name, language) are processed to create your account and provide the service. Your pregnancy and health records are processed only with your explicit consent and are visible only to you and the people you allow.\n\nYour data is stored on servers we operate ourselves. Our server is currently in Germany; this counts as a transfer abroad and is done with safeguards under Article 9 of the KVKK.\n\nYou can exercise your rights under Article 11 of the KVKK (access, correction, deletion, objection) in the app or by contacting us. The Turkish version of this text is the legally binding one.",
+      "accept": "I have read the privacy notice."
+    },
+    "explicit_health": {
+      "title": "Explicit Consent to Health Data Processing",
+      "body": "Your pregnancy week, measurements (weight, blood pressure, etc.), symptoms and mood entries are special categories of personal data.\n\nYou give explicit consent for this data to be processed to provide you with personal tracking, and to be stored as described above. Sharing it with a doctor will require a separate consent.\n\nYou can withdraw your consent at any time; once withdrawn, the data is no longer processed.",
+      "accept": "I give explicit consent to the processing of my health data."
+    },
+    "marketing": {
+      "title": "News and offers (optional)",
+      "body": "Tick this box if you'd like emails about new features, content and partnerships.",
+      "accept": "I'd like to receive news by email."
+    },
+    "submit": "Agree and continue"
   }
 }

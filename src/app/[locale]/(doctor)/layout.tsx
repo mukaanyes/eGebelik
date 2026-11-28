@@ -1,8 +1,8 @@
-import { setRequestLocale } from "next-intl/server";
-import { use } from "react";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import type { Locale } from "@/i18n/config";
-import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { requireAppUser } from "@/lib/auth/session";
 
 const items = [
   { href: "/doctor", key: "patients" },
@@ -11,11 +11,32 @@ const items = [
   { href: "/doctor/profile", key: "profile" },
 ] as const;
 
+export const instant = false;
+
 // Dashboard-first shell for obgyn_doctor accounts (PROJECT_PLAN.md §8.2).
-// Role, verification and patient-link checks are added with auth (CLAUDE.md §5).
-export default function DoctorLayout({ children, params }: LayoutProps<"/[locale]">) {
-  setRequestLocale(use(params).locale as Locale);
-  const t = useTranslations("nav.doctor");
+export default async function DoctorLayout({ children, params }: LayoutProps<"/[locale]">) {
+  const locale = (await params).locale as Locale;
+  setRequestLocale(locale);
+  await requireAppUser(locale, ["obgyn_doctor"]);
+  const t = await getTranslations({ locale, namespace: "nav.doctor" });
+
+  // Doctor verification (doctor_profiles.verification_status) arrives in Phase 4.
+  // Until then every doctor account is unverified and must not reach the portal.
+  const isVerified = false;
+  if (!isVerified) {
+    const p = await getTranslations({ locale, namespace: "doctor.pending" });
+    return (
+      <main
+        data-theme="clinical"
+        className="flex flex-1 flex-col items-center justify-center gap-4 bg-background p-6 text-center"
+      >
+        <h1 className="text-xl font-semibold">{p("title")}</h1>
+        <p className="max-w-md text-muted">{p("body")}</p>
+        <SignOutButton />
+      </main>
+    );
+  }
+
   return (
     <div data-theme="clinical" className="flex flex-1 flex-col bg-background md:flex-row">
       <nav

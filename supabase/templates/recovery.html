@@ -1,0 +1,11 @@
+{{ if eq .Data.preferred_locale "en" }}
+<h2>Reset your password</h2>
+<p>Use the link below to choose a new password for your eGebelik account.</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&locale=en">Choose a new password</a></p>
+<p>If you did not ask for this, you can ignore this email.</p>
+{{ else }}
+<h2>Şifreni sıfırla</h2>
+<p>eGebelik hesabın için yeni bir şifre belirlemek üzere aşağıdaki bağlantıyı kullan.</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&locale=tr">Yeni şifre belirle</a></p>
+<p>Bu isteği sen yapmadıysan bu e-postayı görmezden gelebilirsin.</p>
+{{ end }}

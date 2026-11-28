@@ -291,8 +291,10 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
 ## 7. Veritabanı Mimarisi (Özet Şema)
 
 ```
-users (id, email, full_name, role[mother|partner|obgyn_doctor|content_expert|admin], avatar_url,
-       preferred_locale[tr|en|...] default 'tr', timezone default 'Europe/Istanbul', created_at)
+-- Supabase auth.users ile 1:1; kayıt tetikleyicisiyle oluşur. Kayıtta seçilebilen roller: mother, partner, obgyn_doctor
+profiles (id → auth.users, full_name, role[mother|partner|obgyn_doctor|content_expert|admin], avatar_url,
+       preferred_locale → locales default 'tr', timezone default 'Europe/Istanbul', created_at, updated_at)
+locales (code)  -- desteklenen diller; src/i18n/config.ts ile aynı olduğu testle doğrulanır
 
 -- Onay Kayıtları (KVKK)
 consents (id, user_id, type[kvkk_notice|explicit_health|doctor_sharing|marketing], document_version, locale, granted_at, revoked_at)
@@ -537,7 +539,7 @@ Her yeni özellik için şu adımları izleyin:
 
 * \[x\] **i18n altyapısı:** next-intl kurulumu, `tr`/`en` mesaj dosyaları, dil tespiti middleware'i, dil seçici, tip güvenli anahtarlar ve eksik anahtar kontrol betiği.
 
-* \[ \] **Yerel geliştirme ortamı:** Supabase CLI (`supabase start`), `supabase/migrations/` ve `seed.sql` yapısı.
+* \[x\] **Yerel geliştirme ortamı:** Supabase CLI (`supabase start`), `supabase/migrations/` ve `seed.sql` yapısı.
 
 * \[ \] **VPS kurulumu:** Sunucu sıkılaştırma (ufw, SSH anahtarı, fail2ban, otomatik güncellemeler), Docker, alan adı DNS kayıtları.
 
@@ -547,7 +549,7 @@ Her yeni özellik için şu adımları izleyin:
 
 * \[ \] **Yedekleme:** Günlük şifreli `pg_dump` + Storage yedeği, sunucu dışı hedef, ilk geri yükleme testi.
 
-* \[ \] Çoklu rol destekli Auth (`mother`, `partner`, `obgyn_doctor`), SMTP ile e-posta doğrulama ve KVKK onay akışının (dil bazlı metinler + `consents` tablosu) tamamlanması.
+* \[x\] Çoklu rol destekli Auth (`mother`, `partner`, `obgyn_doctor`), e-posta doğrulama ve KVKK onay akışının (dil bazlı taslak metinler + `consents` tablosu) tamamlanması. Production SMTP sağlayıcısı VPS kurulumunda bağlanacak.
 
 * \[ \] Temel tasarım sistemi (renkler, fontlar, Dark Mode, rol bazlı navigasyon, mantıksal CSS yön sınıfları).
 
@@ -579,7 +581,7 @@ Her yeni özellik için şu adımları izleyin:
 
 * \[ \] Magazin & bilimsel makale CMS / MDX altyapısı (çeviri ve uzman onay iş akışı dahil) ve Keşfet akışı.
 
-* \[ \] **Eş Modu** davet sistemi ve ortak **İsim Bulucu** (swipe mekaniği).
+* \[ \] **Eş Modu** davet sistemi ve ortak **İsim Bulucu** (swipe mekaniği). Eş davetsiz kayıt olabilir, ancak anne adayının daveti onaylanıp bağlantı aktif olana kadar anne adayına ait hiçbir veriye erişemez.
 
 * \[ \] AI Gebelik Asistanı (haftaya ve dile duyarlı, tıbbi güvenlik bariyerli, her dil için güvenlik testleri).
 

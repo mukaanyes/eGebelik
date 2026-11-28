@@ -43,16 +43,99 @@
     "dashboard": {
       "title": "Hastalarım",
       "empty": "Henüz eşleşmiş bir hastanız yok. Hastalarınız davet kodunuzla size bağlanabilecek."
+    },
+    "pending": {
+      "title": "Hesabın inceleniyor",
+      "body": "Uzmanlık bilgilerini doğruladıktan sonra doktor paneli açılacak ve hastalarınla eşleşebileceksin. Doğrulama tamamlandığında sana e-posta göndereceğiz."
     }
   },
   "auth": {
+    "fields": {
+      "email": "E-posta",
+      "password": "Şifre",
+      "newPassword": "Yeni şifre",
+      "fullName": "Adın (isteğe bağlı)",
+      "role": "Seni en iyi hangisi tanımlıyor?"
+    },
+    "roles": {
+      "mother": "Anne adayıyım",
+      "partner": "Anne adayının eşiyim",
+      "obgyn_doctor": "Kadın doğum uzmanıyım"
+    },
+    "roleHints": {
+      "partner": "Eş hesabınla, anne adayı seni davet edip bağlantıyı onaylayana kadar onun hiçbir verisini göremezsin.",
+      "obgynDoctor": "Doktor hesapları, uzmanlık bilgilerin doğrulandıktan sonra hastalarla eşleşebilir."
+    },
     "login": {
       "title": "Giriş yap",
-      "intro": "Hesabına giriş yaparak kaldığın yerden devam et."
+      "intro": "Hesabına giriş yaparak kaldığın yerden devam et.",
+      "submit": "Giriş yap",
+      "noAccount": "Henüz hesabın yok mu?",
+      "signupLink": "Kayıt ol",
+      "forgotPassword": "Şifremi unuttum"
+    },
+    "signup": {
+      "title": "Hesap oluştur",
+      "intro": "Birkaç bilgiyle başlayalım. Bilgilerin güvende ve yalnızca senin kontrolünde.",
+      "submit": "Kayıt ol",
+      "passwordHint": "En az 8 karakter.",
+      "haveAccount": "Zaten hesabın var mı?",
+      "loginLink": "Giriş yap"
+    },
+    "checkEmail": {
+      "title": "E-postanı kontrol et",
+      "body": "Sana bir doğrulama bağlantısı gönderdik. Bağlantıya tıkladığında hesabın hazır olacak."
+    },
+    "resetPassword": {
+      "title": "Şifreni sıfırla",
+      "intro": "Hesabına kayıtlı e-posta adresini yaz, sana yeni şifre belirleme bağlantısı gönderelim.",
+      "submit": "Bağlantı gönder",
+      "sent": "Bu adrese kayıtlı bir hesap varsa, şifre sıfırlama bağlantısı birkaç dakika içinde gelecek.",
+      "backToLogin": "Girişe dön"
+    },
+    "updatePassword": {
+      "title": "Yeni şifreni belirle",
+      "submit": "Şifreyi kaydet"
+    },
+    "signOut": "Çıkış yap",
+    "errors": {
+      "invalidEmail": "Geçerli bir e-posta adresi yaz.",
+      "passwordTooShort": "Şifren en az 8 karakter olmalı.",
+      "passwordTooLong": "Şifren en fazla 72 karakter olabilir.",
+      "passwordRequired": "Şifreni yaz.",
+      "fullNameTooLong": "Adın en fazla 120 karakter olabilir.",
+      "invalidRole": "Lütfen sana uyan seçeneği işaretle.",
+      "invalidCredentials": "E-posta ya da şifre hatalı.",
+      "emailNotConfirmed": "Önce e-posta adresini doğrulaman gerekiyor. Gelen kutunu kontrol et.",
+      "rateLimited": "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar dene.",
+      "consentRequired": "Devam etmek için zorunlu onayları vermen gerekiyor.",
+      "linkInvalid": "Bu bağlantı geçersiz ya da süresi dolmuş. Lütfen tekrar dene.",
+      "generic": "Bir şeyler ters gitti. Lütfen tekrar dene."
     }
   },
   "notFound": {
     "title": "Aradığın sayfayı bulamadık",
     "backHome": "Ana sayfaya dön"
+  },
+  "consent": {
+    "title": "Verilerin hakkında",
+    "intro": "Devam etmeden önce verilerini nasıl işlediğimizi okuyup onayını almamız gerekiyor. İstediğin zaman onayını geri çekebilirsin.",
+    "draftNotice": "Taslak metin: canlıya çıkmadan önce hukuki incelemeden geçecek.",
+    "kvkk_notice": {
+      "title": "KVKK Aydınlatma Metni",
+      "body": "eGebelik, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında veri sorumlusudur.\n\nHesap bilgilerin (e-posta, ad, dil tercihi) hesabını oluşturmak ve sana hizmet vermek için işlenir. Gebelik ve sağlık kayıtların, yalnızca açık rızan olursa ve yalnızca senin ve izin verdiğin kişilerin görebileceği şekilde işlenir.\n\nVerilerin kendi yönettiğimiz sunucularda saklanır. Sunucumuz şu an Almanya'dadır; bu durum yurt dışına veri aktarımı anlamına gelir ve KVKK'nın 9. maddesine uygun güvencelerle yapılır.\n\nKVKK'nın 11. maddesindeki haklarını (bilgi alma, düzeltme, silme, itiraz) uygulama içinden veya bizimle iletişime geçerek kullanabilirsin.",
+      "accept": "Aydınlatma metnini okudum."
+    },
+    "explicit_health": {
+      "title": "Sağlık Verilerinin İşlenmesine Açık Rıza",
+      "body": "Gebelik haftan, ölçümlerin (kilo, tansiyon vb.), semptomların ve ruh hali kayıtların özel nitelikli kişisel veridir.\n\nBu verilerin sana kişisel takip sunmak amacıyla işlenmesine ve yukarıda açıklanan şekilde saklanmasına açık rıza veriyorsun. Verilerin bir doktorla paylaşılması için ayrıca ve ayrı bir onay istenecek.\n\nRızanı istediğin zaman geri çekebilirsin; geri çektiğinde ilgili veriler işlenmez.",
+      "accept": "Sağlık verilerimin işlenmesine açık rıza veriyorum."
+    },
+    "marketing": {
+      "title": "Bilgilendirme ve Kampanyalar (isteğe bağlı)",
+      "body": "Yeni özellikler, içerikler ve iş birlikleri hakkında e-posta almak istersen bu kutuyu işaretleyebilirsin.",
+      "accept": "Bilgilendirme e-postaları almak istiyorum."
+    },
+    "submit": "Onayla ve devam et"
   }
 }

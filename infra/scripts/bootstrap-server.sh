@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # One-time setup on the VPS (Debian 12+ or Ubuntu 22.04+). The server already runs other
 # services, so by default this only installs what eGebelik needs and reports conflicts;
-# firewall and SSH changes are opt-in. Run as root:
+# firewall and SSH changes are opt-in. Apache keeps serving 80/443; see setup-apache.sh. Run as root:
 #   bash infra/scripts/bootstrap-server.sh [--firewall] [--harden-ssh] "<deploy user's SSH public key>"
 # Safe to re-run. See docs/runbooks/vps.md.
 set -euo pipefail
 
 DEPLOY_USER=deploy
 BASE_DIR=/opt/egebelik
-EDGE_NETWORK=egebelik-edge
 DO_FIREWALL=false
 DO_SSH=false
 DEPLOY_PUBKEY=""
@@ -35,21 +34,19 @@ case "$ID" in
   *) echo "Unsupported OS: $PRETTY_NAME (Debian 12+ or Ubuntu 22.04+)." >&2; exit 1 ;;
 esac
 
-echo "==> Preflight: ports eGebelik needs"
-# Caddy needs 80/443 for itself; Studio tunnels use 127.0.0.1:8001-8002.
+echo "==> Preflight"
+# The host's Apache owns 80/443 and proxies to the apps on loopback ports
+# (setup-apache.sh). Those ports and the Studio tunnel ports must be free or ours.
+command -v apache2ctl >/dev/null || echo "    WARNING: apache2 not found; setup-apache.sh needs it." >&2
 conflicts=0
-for port in 80 443 8001 8002; do
-  if ss -Hltn "sport = :$port" | grep -q .; then
-    echo "    Port $port is already in use:" >&2
-    ss -Hltnp "sport = :$port" >&2 || true
+for port in 3100 3101 8001 8002; do
+  if ss -Hltnp "sport = :$port" | grep -q . && ! ss -Hltnp "sport = :$port" | grep -q docker-proxy; then
+    echo "    Port $port is already used by another service:" >&2
+    ss -Hltnp "sport = :$port" >&2
     conflicts=1
   fi
 done
-if ((conflicts)) && ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^egebelik-edge'; then
-  echo "    Another service uses these ports. If it is a web server (nginx/apache), either stop it" >&2
-  echo "    or put eGebelik behind it instead of Caddy (see docs/runbooks/vps.md). Nothing changed." >&2
-  exit 1
-fi
+((conflicts == 0)) || { echo "    Free these ports or change them in generate-secrets.sh and infra/apache/. Nothing changed." >&2; exit 1; }
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
@@ -107,7 +104,7 @@ fi
 if $DO_FIREWALL; then
   apt-get -y install ufw
   # Keep every port that is already listening publicly, so existing services keep working.
-  # Docker-published ports bypass ufw anyway; the stack only publishes Caddy's 80/443.
+  # Docker-published ports bypass ufw anyway; the stack only publishes on 127.0.0.1.
   ufw default deny incoming
   ufw default allow outgoing
   for p in 22/tcp 80/tcp 443/tcp 443/udp; do ufw allow "$p"; done
@@ -121,9 +118,7 @@ fi
 
 systemctl enable --now fail2ban
 
-docker network inspect "$EDGE_NETWORK" >/dev/null 2>&1 || docker network create "$EDGE_NETWORK"
-
 install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$BASE_DIR" "$BASE_DIR/infra" "$BASE_DIR/data"
 install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$BASE_DIR/env"
 
-echo "Bootstrap done. Next: infra/scripts/generate-secrets.sh for each environment (as $DEPLOY_USER)."
+echo "Bootstrap done. Next: generate-secrets.sh per environment (as $DEPLOY_USER), then setup-apache.sh (as root)."

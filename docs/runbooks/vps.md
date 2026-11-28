@@ -7,18 +7,20 @@ Mimari gerekçeler: [ADR 0001](../adr/0001-self-hosted-supabase.md).
 
 ```
 /opt/egebelik/
-├── env/                  # chmod 700; production.env, staging.env, edge.env (sırlar burada, repoda değil)
+├── env/                  # chmod 700; production.env, staging.env (sırlar burada, repoda değil)
 ├── infra/
 │   ├── production/       # GitHub Actions'ın production deploy'unda eşitlediği infra/ kopyası
-│   ├── staging/          # main'e her birleştirmede eşitlenen kopya
-│   └── edge/             # Caddy (tüm ortamlar için tek)
+│   └── staging/          # main'e her birleştirmede eşitlenen kopya
 └── data/
     ├── production/       # db/, storage/, snippets/, pre-migration-dumps/
     └── staging/
 ```
 
-* Her ortam ayrı bir Compose projesidir: `egebelik-production`, `egebelik-staging`, `egebelik-edge`.
-* Dışarıya yalnızca Caddy (80/443) açıktır. Supabase API'si, Postgres ve Studio iç ağdadır;
+* Her ortam ayrı bir Compose projesidir: `egebelik-production`, `egebelik-staging`.
+* 80/443'te sunucunun **mevcut apache2**'si çalışmaya devam eder. eGebelik için iki vhost eklenir
+  (`infra/apache/`); TLS'i Let's Encrypt (certbot) sağlar ve uygulamaya `127.0.0.1:3100` (production)
+  ve `127.0.0.1:3101` (staging) üzerinden proxy yapılır. Diğer sitelere dokunulmaz.
+* Supabase API'si, Postgres ve Studio iç ağdadır;
   Studio'ya SSH tüneliyle erişilir (production `127.0.0.1:8001`, staging `127.0.0.1:8002`).
 * `main`'e birleşen her PR, CI yeşilse **staging**'e otomatik deploy edilir.
   **Production** yalnızca elle ve GitHub onayıyla deploy edilir.
@@ -32,14 +34,12 @@ kendi container'larında çalışır. Başlamadan önce:
 
 ```bash
 cat /etc/os-release                 # Debian 12 veya Ubuntu 22.04+ olmalı
-ss -ltnp | grep -E ':(80|443|8001|8002)\b'   # bu portları kullanan bir şey var mı?
+ss -ltnp | grep -E ':(3100|3101|8001|8002)\b'   # eGebelik'in yerel portları boş olmalı
 docker --version; docker compose version   # Docker kuruluysa Compose v2 eklentisi de olmalı
 ```
 
-* **80/443 boşsa** Caddy bunları kullanır (varsayılan yol).
-* **80/443'ü zaten bir web sunucusu (nginx/apache) kullanıyorsa** iki seçenek var: o servisi Caddy'nin
-  arkasına almak ya da eGebelik'i o web sunucusunun arkasına koymak. Bu durumda betik hiçbir şeyi
-  değiştirmeden durur; birlikte karar verelim.
+* 80/443 mevcut apache2'de kalır; eGebelik onun arkasında çalışır.
+* Bu yerel portlardan biri doluysa betik hiçbir şeyi değiştirmeden durur.
 * Docker zaten kuruluysa betik onu yeniden kurmaz.
 
 ### 2. DNS
@@ -63,7 +63,7 @@ bash /root/egebelik-src/infra/scripts/bootstrap-server.sh "ssh-ed25519 AAAA... e
 ```
 
 Varsayılan olarak betik yalnızca eGebelik'in ihtiyaçlarını kurar: Docker (yoksa), fail2ban, otomatik
-güvenlik güncellemeleri, `deploy` kullanıcısı, `egebelik-edge` Docker ağı ve `/opt/egebelik` dizinleri.
+güvenlik güncellemeleri, `deploy` kullanıcısı ve `/opt/egebelik` dizinleri.
 Tam sistem yükseltmesi (`apt upgrade`) yapmaz.
 
 Sistemi etkileyen iki adım isteğe bağlıdır; mevcut servisleri bildiğinden emin olunca ekle:
@@ -92,16 +92,24 @@ bash /opt/egebelik/infra/production/scripts/generate-secrets.sh staging
 Hostinger'ın e-posta hizmetini kullanıyorsan `SMTP_HOST=smtp.hostinger.com SMTP_PORT=465` gibi değerler gir.
 Mailin spam'e düşmemesi için alan adında SPF, DKIM ve DMARC kayıtları tanımlı olmalı.
 
-### 6. Caddy'yi başlat
+### 6. Apache vhost'larını ekle (root olarak, DNS kayıtları yayıldıktan sonra)
 
 ```bash
-cp -r /opt/egebelik/infra/production/edge /opt/egebelik/infra/edge
-cp /opt/egebelik/infra/edge/.env.example /opt/egebelik/env/edge.env && chmod 600 /opt/egebelik/env/edge.env
-docker run --rm caddy:2.10.2-alpine caddy hash-password   # staging parolası için hash üretir
-nano /opt/egebelik/env/edge.env                           # ACME_EMAIL, kullanıcı adı ve hash ($ → $$)
-cd /opt/egebelik/infra/edge
-docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env -f compose.yml up -d
+bash /root/egebelik-src/infra/scripts/setup-apache.sh production sen@ornek.com
+bash /root/egebelik-src/infra/scripts/setup-apache.sh staging sen@ornek.com   # staging kullanıcı adı ve parolasını sorar
 ```
+
+Betik her ortam için şunları yapar:
+1. `certbot` ve `apache2-utils` kurar; `proxy`, `proxy_http`, `headers`, `rewrite`, `ssl` modüllerini
+   açar (çoğu zaten açıktır).
+2. Önce yalnızca HTTP vhost'u ekler ve Let's Encrypt sertifikasını webroot yöntemiyle alır.
+3. Ardından tam vhost'u (`infra/apache/egebelik-<ortam>.conf`) kurar.
+
+Her adımdan önce `apache2ctl configtest` çalışır; test geçmezse değişikliği geri alır ve apache'yi
+eski hâliyle bırakır. Sertifikalar certbot'un zamanlayıcısıyla kendiliğinden yenilenir.
+Uygulama ilk deploy'a kadar ayakta olmadığı için bu adımdan sonra site 503 verir; bu normal.
+
+vhost dosyası değişirse (repo'da `infra/apache/`) aynı komutu tekrar çalıştırmak yeterli.
 
 ### 7. GitHub ayarları
 

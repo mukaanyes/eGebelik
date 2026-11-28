@@ -135,7 +135,7 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
 | **Yapay Zeka** | **Anthropic Claude API** (Vercel AI SDK kütüphanesiyle) | Güvenli sistem promptları, çok dilli yanıt kalitesi ve akışlı (streaming) yanıtlar. AI SDK yalnızca bir npm kütüphanesidir; Vercel barındırması gerektirmez. | 
 | **E-posta** | SMTP sağlayıcısı (ör. kendi posta sunucusu veya bir SMTP servisi) | Auth doğrulama/şifre sıfırlama e-postaları ve randevu hatırlatmaları; şablonlar dil bazlı. | 
 | **Test & Kalite** | **Vitest** (Unit) + **Playwright** (E2E) + ESLint/Prettier | Claude Code'un kendi yazdığı kodu ve özellikle RLS güvenlik sınırlarını otomatik doğrulaması için zorunlu. Eksik çeviri anahtarı kontrolü CI'da çalışır. | 
-| **Hosting & CI/CD** | **Kendi VPS'imiz** + **Docker Compose** + **Caddy** (reverse proxy, otomatik TLS) + **GitHub Actions** + **GitHub Container Registry (GHCR)** | Vercel yerine: CI imajı derler, GHCR'ye yükler, SSH ile VPS'te `docker compose pull && up -d` çalıştırır. Önizleme (preview) yerine `main` dalından otomatik beslenen bir **staging** ortamı; production yalnızca onayla. | 
+| **Hosting & CI/CD** | **Kendi VPS'imiz** + **Docker Compose** + sunucudaki mevcut **Apache2** (reverse proxy, Let's Encrypt/certbot TLS) + **GitHub Actions** + **GitHub Container Registry (GHCR)** | Vercel yerine: CI imajı derler, GHCR'ye yükler, SSH ile VPS'te `docker compose pull && up -d` çalıştırır. Önizleme (preview) yerine `main` dalından otomatik beslenen bir **staging** ortamı; production yalnızca onayla. | 
 
 ## 5. Çoklu Dil Desteği (i18n) Mimarisi
 
@@ -216,7 +216,7 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
                    İnternet (yalnızca 80/443 açık, SSH 22 sadece anahtar ile)
                                    │
                            ┌───────▼────────┐
-                           │     Caddy      │  Otomatik Let's Encrypt TLS, HTTP→HTTPS, güvenlik başlıkları
+                           │    Apache2     │  Mevcut sunucu; eGebelik vhost'ları, certbot TLS, güvenlik başlıkları
                            └───────┬────────┘
               egebelik.com         │         (Supabase API'si şimdilik dışarıya açık değil)
                      ┌─────────────▼┐       ┌─────────────────────────────────┐
@@ -246,9 +246,9 @@ Claude Code ile maksimum hız, tip güvenliği ve tek kod tabanından hem **PWA*
 
   * `infra/stack/compose.yml` — üstüne binen eGebelik katmanı: Next.js servisi, ortam başına veri dizini, Studio'nun yalnızca 127.0.0.1'e açılması, log sınırları.
 
-  * `infra/edge/` — tüm ortamlar için ortak Caddy (`Caddyfile`, `compose.yml`, `.env.example`).
+  * `infra/apache/` — sunucudaki mevcut Apache için production ve staging vhost'ları (diğer sitelere dokunulmaz).
 
-  * `infra/scripts/` — `bootstrap-server.sh` (sunucu sıkılaştırma + Docker), `generate-secrets.sh` (ortam başına anahtarlar), `deploy.sh` (imaj çekme, migrasyon, başlatma).
+  * `infra/scripts/` — `bootstrap-server.sh` (Docker + isteğe bağlı sıkılaştırma), `generate-secrets.sh` (ortam başına anahtarlar), `setup-apache.sh` (vhost + sertifika), `deploy.sh` (imaj çekme, migrasyon, başlatma).
 
   * Yedekleme (`backup.sh`, `restore.sh`) şimdilik ertelendi (bkz. 6.5).
 
@@ -438,7 +438,7 @@ egebelik/
 ├── infra/
 │   ├── supabase/           # Resmi Supabase self-hosting dosyaları (değiştirilmeden)
 │   ├── stack/compose.yml   # eGebelik katmanı: Next.js + ortam ayarları
-│   ├── edge/               # Caddy: reverse proxy & TLS (tüm ortamlar)
+│   ├── apache/             # Mevcut Apache için vhost'lar (reverse proxy & TLS)
 │   └── scripts/            # bootstrap-server.sh, generate-secrets.sh, deploy.sh
 ├── messages/
 │   ├── tr.json             # Kaynak (varsayılan) çeviri dosyası
@@ -542,7 +542,7 @@ Her yeni özellik için şu adımları izleyin:
 
 * \[ \] **VPS kurulumu:** Sunucu sıkılaştırma (ufw, SSH anahtarı, fail2ban, otomatik güncellemeler), Docker, alan adı DNS kayıtları.
 
-* \[ \] **Self-hosted Supabase + Next.js + Caddy** Docker Compose kurulumu (production ve staging), TLS, Studio'nun dışarıya kapatılması, varsayılan anahtarların değiştirilmesi.
+* \[ \] **Self-hosted Supabase + Next.js** Docker Compose kurulumu, mevcut Apache arkasında (production ve staging), TLS, Studio'nun dışarıya kapatılması, varsayılan anahtarların değiştirilmesi.
 
 * \[ \] **CD pipeline:** GitHub Actions → GHCR → SSH deploy (staging otomatik, production onaylı), migrasyon adımı.
 

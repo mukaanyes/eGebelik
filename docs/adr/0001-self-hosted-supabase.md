@@ -15,8 +15,11 @@ Supabase Cloud. The server runs Debian 12 and already hosts other services, so e
   Compose's `!reset` / `!override` tags. Upgrades are a re-copy plus a staging deploy, not a manual merge.
 * **One Compose project per environment** (`egebelik-production`, `egebelik-staging`), each with its own
   env file, data directory and keys. Upstream `container_name`s are reset so both can run side by side.
-* **Only the app is public.** A shared Caddy (`infra/edge/`) terminates TLS and proxies to the app via an
-  alias on the external `egebelik-edge` network. The app reaches Supabase internally at `http://kong:8000`; the API
+* **Only the app is public, behind the host's existing Apache.** Apache already serves other sites on
+  80/443, so eGebelik adds its own vhosts (`infra/apache/`, installed by `setup-apache.sh` with a config
+  test and rollback) and certbot certificates, and proxies to the app on `127.0.0.1:3100` (production)
+  and `127.0.0.1:3101` (staging). We considered putting Caddy in front of everything; rejected because it
+  would move live sites. Apache has no access log for these vhosts (paths may carry personal data). The app reaches Supabase internally at `http://kong:8000`; the API
   gateway is bound to `127.0.0.1` only (Studio via SSH tunnel). Supavisor is disabled because it
   publishes Postgres ports and we do not need a pooler yet. A public `api.egebelik.com` is added later
   only if the browser must talk to Supabase directly (e.g. Realtime).

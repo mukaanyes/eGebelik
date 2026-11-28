@@ -23,11 +23,9 @@ services:
       SUPABASE_URL: http://kong:8000
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SITE_URL: ${SITE_URL}
-    networks:
-      default: {}
-      edge:
-        aliases:
-          - ${APP_EDGE_ALIAS:?set APP_EDGE_ALIAS}
+    # Loopback only: the host's Apache terminates TLS and proxies here (infra/apache/).
+    ports:
+      - 127.0.0.1:${APP_LOCAL_PORT:?set APP_LOCAL_PORT}:3000/tcp
 
   # Container names are removed so production and staging can run side by side.
   studio:
@@ -86,9 +84,3 @@ services:
     container_name: !reset null
     profiles: [disabled]
     ports: !reset []
-
-networks:
-  edge:
-    external: true
-    # Prefixed so it cannot clash with networks of other services on this host.
-    name: egebelik-edge

@@ -103,16 +103,6 @@ jobs:
           # The job token is short-lived: log in, pull inside deploy.sh, log out.
           printf '%s' "$GHCR_TOKEN" | ssh "deploy@${VPS_HOST}" "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
           ssh "deploy@${VPS_HOST}" "bash /opt/egebelik/infra/${TARGET}/scripts/deploy.sh '${TARGET}' '${TAG}'; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
-      - name: Reload edge (production only)
-        if: env.TARGET == 'production'
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          ssh "deploy@${VPS_HOST}" 'set -e
-            rsync -a --delete /opt/egebelik/infra/production/edge/ /opt/egebelik/infra/edge/
-            cd /opt/egebelik/infra/edge
-            docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env -f compose.yml up -d
-            docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env -f compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile'
       - name: Smoke test
         run: |
           url=$([[ "$TARGET" == production ]] && echo https://egebelik.com || echo https://staging.egebelik.com)

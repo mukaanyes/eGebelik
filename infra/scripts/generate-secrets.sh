@@ -8,8 +8,8 @@ set -euo pipefail
 
 ENV_NAME="${1:-}"
 case "$ENV_NAME" in
-  production) SITE_URL="https://egebelik.com"; STUDIO_LOCAL_PORT=8001 ;;
-  staging) SITE_URL="https://staging.egebelik.com"; STUDIO_LOCAL_PORT=8002 ;;
+  production) SITE_URL="https://egebelik.com"; APP_LOCAL_PORT=3100; STUDIO_LOCAL_PORT=8001 ;;
+  staging) SITE_URL="https://staging.egebelik.com"; APP_LOCAL_PORT=3101; STUDIO_LOCAL_PORT=8002 ;;
   *) echo "Usage: $0 production|staging" >&2; exit 1 ;;
 esac
 
@@ -72,7 +72,7 @@ set_var SMTP_SENDER_NAME "eGebelik"
 set_var DASHBOARD_USERNAME "egebelik"
 # eGebelik stack (infra/stack/compose.yml)
 set_var APP_IMAGE_TAG "latest"
-set_var APP_EDGE_ALIAS "egebelik-$ENV_NAME-app"
+set_var APP_LOCAL_PORT "$APP_LOCAL_PORT"
 set_var DATA_DIR "$BASE_DIR/data/$ENV_NAME"
 set_var STUDIO_LOCAL_PORT "$STUDIO_LOCAL_PORT"
 

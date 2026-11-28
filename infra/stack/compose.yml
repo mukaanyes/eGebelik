@@ -1,0 +1,86 @@
+# eGebelik changes merged on top of infra/supabase/docker-compose.yml (vendored upstream).
+# One project per environment:
+#   docker compose -p egebelik-<env> --env-file /opt/egebelik/env/<env>.env \
+#     -f infra/supabase/docker-compose.yml -f infra/stack/compose.yml up -d
+# Relative paths resolve against infra/supabase/ (the first file's directory).
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  app:
+    image: ghcr.io/mukaanyes/egebelik:${APP_IMAGE_TAG:?set APP_IMAGE_TAG}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      api-gw:
+        condition: service_healthy
+    environment:
+      # The app talks to Supabase over the internal network only; the API is not public.
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SITE_URL: ${SITE_URL}
+    # Loopback only: the host's Apache terminates TLS and proxies here (infra/apache/).
+    ports:
+      - 127.0.0.1:${APP_LOCAL_PORT:?set APP_LOCAL_PORT}:3000/tcp
+
+  # Container names are removed so production and staging can run side by side.
+  studio:
+    container_name: !reset null
+    logging: *logging
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR}/snippets:/app/snippets:z
+  api-gw:
+    container_name: !reset null
+    logging: *logging
+    # Never public: only reachable from this host (SSH tunnel for Studio).
+    ports: !override
+      - 127.0.0.1:${STUDIO_LOCAL_PORT:?set STUDIO_LOCAL_PORT}:8000/tcp
+  auth:
+    container_name: !reset null
+    logging: *logging
+    environment:
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://app:3000/email-templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://app:3000/email-templates/recovery.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "eGebelik: e-posta adresini doğrula / Confirm your email"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "eGebelik: şifre sıfırlama / Reset your password"
+      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+    # Lets SMTP_HOST=host.docker.internal reach a mail server running on the VPS itself.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+  rest:
+    container_name: !reset null
+    logging: *logging
+  realtime:
+    container_name: !reset null
+    logging: *logging
+  storage:
+    container_name: !reset null
+    logging: *logging
+    volumes: !override
+      - ${DATA_DIR}/storage:/var/lib/storage:z
+  imgproxy:
+    container_name: !reset null
+    logging: *logging
+    volumes: !override
+      - ${DATA_DIR}/storage:/var/lib/storage:z
+  meta:
+    container_name: !reset null
+    logging: *logging
+  functions:
+    container_name: !reset null
+    logging: *logging
+    mem_limit: 256m
+  db:
+    container_name: !reset null
+    logging: *logging
+    volumes:
+      - ${DATA_DIR}/db:/var/lib/postgresql/data:Z
+  # The connection pooler publishes Postgres ports on the host; not needed, so never started.
+  supavisor:
+    container_name: !reset null
+    profiles: [disabled]
+    ports: !reset []

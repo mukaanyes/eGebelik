@@ -5,3 +5,5 @@ next-env.d.ts
 *.md
 supabase/config.jsonc
 supabase/templates
+# Vendored upstream Supabase files (infra/supabase/UPSTREAM.md)
+infra/supabase

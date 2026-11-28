@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored upstream Supabase files (Deno edge functions etc.).
+    "infra/supabase/**",
   ]),
 ]);
 

@@ -1,0 +1,123 @@
+name: Deploy
+
+# main → staging automatically once CI is green.
+# production → only by hand (Actions → Deploy → Run workflow), with an image tag that
+# already runs on staging, and behind the `production` environment's required reviewer.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      tag:
+        description: Image tag to deploy (e.g. sha-abc1234). Empty = build the selected ref.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mukaanyes/egebelik
+
+jobs:
+  build:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && inputs.tag == '')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - id: meta
+        run: echo "tag=sha-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    # Runs after a build, or alone when a dispatch names an existing tag.
+    if: >-
+      always()
+      && (needs.build.result == 'success' || (needs.build.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.tag != ''))
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event.inputs.environment || 'staging' }}
+      url: ${{ (github.event.inputs.environment || 'staging') == 'production' && 'https://egebelik.com' || 'https://staging.egebelik.com' }}
+    env:
+      TARGET: ${{ github.event.inputs.environment || 'staging' }}
+      TAG: ${{ needs.build.outputs.tag || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Validate tag
+        run: '[[ "$TAG" =~ ^sha-[0-9a-f]{7,40}$ ]] || { echo "Bad tag: $TAG"; exit 1; }'
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Sync infra files
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          rsync -az --delete --include '.env.example' --exclude '.env' --exclude '.env.*' \
+            infra/ "deploy@${VPS_HOST}:/opt/egebelik/infra/${TARGET}/"
+      - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # The job token is short-lived: log in, pull inside deploy.sh, log out.
+          printf '%s' "$GHCR_TOKEN" | ssh "deploy@${VPS_HOST}" "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+          ssh "deploy@${VPS_HOST}" "bash /opt/egebelik/infra/${TARGET}/scripts/deploy.sh '${TARGET}' '${TAG}'; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
+      - name: Reload edge (production only)
+        if: env.TARGET == 'production'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh "deploy@${VPS_HOST}" 'set -e
+            rsync -a --delete /opt/egebelik/infra/production/edge/ /opt/egebelik/infra/edge/
+            cd /opt/egebelik/infra/edge
+            docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env -f compose.yml up -d
+            docker compose -p egebelik-edge --env-file /opt/egebelik/env/edge.env -f compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile'
+      - name: Smoke test
+        run: |
+          url=$([[ "$TARGET" == production ]] && echo https://egebelik.com || echo https://staging.egebelik.com)
+          for i in $(seq 1 10); do
+            curl -fsS "$url/api/health" && exit 0
+            sleep 6
+          done
+          exit 1
